@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR BSD-3-Clause)
+
+&i2c1 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	fuel-gauge@71 {
+		compatible = "siliconmitus,sm5602";
+		reg = <0x71>;
+	};
+
+	/* No PD negotiation or charger reprogramming during bring-up. */
+	typec@4e {
+		compatible = "richtek,rt1711h";
+		reg = <0x4e>;
+		interrupts-extended = <&tlmm 93 IRQ_TYPE_LEVEL_LOW>;
+		status = "disabled";
+	};
+
+	charger@6a {
+		compatible = "ti,bq25890";
+		reg = <0x6a>;
+		interrupts-extended = <&tlmm 105 IRQ_TYPE_EDGE_FALLING>;
+		status = "disabled";
+	};
+};

@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR BSD-3-Clause)
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+
+/ {
+	compatible = "xiaomi,spes", "qcom,sm6225";
+	qcom,msm-id = <518 0x10000>;
+	qcom,board-id = <0x20022 0>;
+	qcom,pmic-id = <0x2d 0 0 0>;
+};
+
+&{/} {
+	model = "Xiaomi Redmi Note 11 4G (Global)";
+	compatible = "xiaomi,spes", "qcom,sm6225";
+	qcom,board-id = <0x20022 0>;
+};
+
+&i2c1 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	/* The fuel gauge has its own I2C address on the MAX77729. */
+	fuel-gauge@36 {
+		compatible = "maxim,max77729-fuel-gauge";
+		reg = <0x36>;
+	};
+
+	pmic@66 {
+		compatible = "maxim,max77729";
+		reg = <0x66>;
+		interrupts-extended = <&tlmm 105 IRQ_TYPE_LEVEL_LOW>;
+		status = "disabled";
+	};
+};
+
+&uart4 {
+	status = "okay";
+};

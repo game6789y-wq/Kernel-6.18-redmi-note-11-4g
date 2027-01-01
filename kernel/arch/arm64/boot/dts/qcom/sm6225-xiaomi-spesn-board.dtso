@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR BSD-3-Clause)
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+
+/ {
+	compatible = "xiaomi,spesn", "qcom,sm6225";
+	qcom,msm-id = <518 0x10000>;
+	qcom,board-id = <0x30022 0>;
+	qcom,pmic-id = <0x2d 0 0 0>;
+};
+
+&{/} {
+	model = "Xiaomi Redmi Note 11 4G (NFC)";
+	compatible = "xiaomi,spesn", "qcom,sm6225";
+	qcom,board-id = <0x30022 0>;
+};
+
+#include "sm6225-xiaomi-sm5602.dtsi"
+
+/* SE4 is the NFC bus on K7TN. It must not be used as a console. */
+&i2c4 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	clock-frequency = <400000>;
+	status = "okay";
+
+	nfc@8 {
+		compatible = "st,st21nfc";
+		reg = <0x08>;
+		interrupts-extended = <&tlmm 70 IRQ_TYPE_EDGE_RISING>;
+		irq-gpios = <&tlmm 70 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&tlmm 69 GPIO_ACTIVE_LOW>;
+		clkreq-gpios = <&tlmm 71 GPIO_ACTIVE_HIGH>;
+		wakeup-source;
+	};
+};
