@@ -1,0 +1,2 @@
+# Kernel-6.18-redmi-note-11-4g
+💀
