@@ -1,0 +1,450 @@
+diff --git a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
+index dffdb219f33dcd921abf8cbfdeb9d4456d7cb8d1..616385ac37152e8d5b5776bf0f4901f4e7141dc5 100644
+--- a/arch/arm64/boot/dts/qcom/Makefile
++++ b/arch/arm64/boot/dts/qcom/Makefile
+@@ -265,6 +265,12 @@ dtb-$(CONFIG_ARCH_QCOM)	+= sm4250-oneplus-billie2.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm4450-qrd.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6115-fxtec-pro1x.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6115p-lenovo-j606f.dtb
++sm6225-xiaomi-spes-dtbs := sm6225-xiaomi-spes-common.dtb sm6225-xiaomi-spes-board.dtbo
++sm6225-xiaomi-spesn-dtbs := sm6225-xiaomi-spes-common.dtb sm6225-xiaomi-spesn-board.dtbo
++sm6225-xiaomi-spes-sm5602-dtbs := sm6225-xiaomi-spes-common.dtb sm6225-xiaomi-spes-sm5602-board.dtbo
++dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-xiaomi-spes.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-xiaomi-spesn.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= sm6225-xiaomi-spes-sm5602.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6125-sony-xperia-seine-pdx201.dtb
+ dtb-$(CONFIG_ARCH_QCOM) += sm6125-xiaomi-ginkgo.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6125-xiaomi-laurel-sprout.dtb
+diff --git a/drivers/clk/qcom/Kconfig b/drivers/clk/qcom/Kconfig
+index 6fef0bfc17736b62e89d4d2e434a0a59f4f081aa..1d637679b99f79f0ad820e25ba8be77fb6c5ef9e 100644
+--- a/drivers/clk/qcom/Kconfig
++++ b/drivers/clk/qcom/Kconfig
+@@ -1078,6 +1078,13 @@ config SM_DISPCC_6115
+ 	  Say Y if you want to support display devices and functionality such as
+ 	  splash screen
+ 
++config SM_DISPCC_6225
++	tristate "SM6225 Display Clock Controller"
++	depends on ARM64 || COMPILE_TEST
++	depends on SM_GCC_6225
++	help
++	  Provides clocks and power domains for the SM6225 display subsystem.
++
+ config SM_DISPCC_6125
+ 	tristate "SM6125 Display Clock Controller"
+ 	depends on ARM64 || COMPILE_TEST
+@@ -1187,6 +1194,13 @@ config SM_GCC_6115
+ 	  Say Y if you want to use peripheral devices such as UART, SPI,
+ 	  i2C, USB, UFS, SDDC, PCIe, etc.
+ 
++config SM_GCC_6225
++	tristate "SM6225 Global Clock Controller"
++	depends on ARM64 || COMPILE_TEST
++	select QCOM_GDSC
++	help
++	  Provides clocks, resets and power domains for SM6225 peripherals.
++
+ config SM_GCC_6125
+ 	tristate "SM6125 Global Clock Controller"
+ 	depends on ARM64 || COMPILE_TEST
+@@ -1314,6 +1328,13 @@ config SM_GPUCC_6115
+ 	  Say Y if you want to support graphics controller devices and
+ 	  functionality such as 3D graphics.
+ 
++config SM_GPUCC_6225
++	tristate "SM6225 Graphics Clock Controller"
++	select SM_GCC_6225
++	depends on ARM64 || COMPILE_TEST
++	help
++	  Provides clocks and power domains for the SM6225 Adreno GPU.
++
+ config SM_GPUCC_6125
+ 	tristate "SM6125 Graphics Clock Controller"
+ 	select SM_GCC_6125
+diff --git a/drivers/clk/qcom/Makefile b/drivers/clk/qcom/Makefile
+index 8051d481c439bd940e56fcbe40fcaf48f556ff43..37625b55a73e0a3f4e490377035ffc825a7649ab 100644
+--- a/drivers/clk/qcom/Makefile
++++ b/drivers/clk/qcom/Makefile
+@@ -138,6 +138,7 @@ obj-$(CONFIG_SM_CAMCC_8650) += camcc-sm8650.o
+ obj-$(CONFIG_SM_CAMCC_MILOS) += camcc-milos.o
+ obj-$(CONFIG_SM_DISPCC_4450) += dispcc-sm4450.o
+ obj-$(CONFIG_SM_DISPCC_6115) += dispcc-sm6115.o
++obj-$(CONFIG_SM_DISPCC_6225) += dispcc-sm6225.o
+ obj-$(CONFIG_SM_DISPCC_6125) += dispcc-sm6125.o
+ obj-$(CONFIG_SM_DISPCC_6350) += dispcc-sm6350.o
+ obj-$(CONFIG_SM_DISPCC_6375) += dispcc-sm6375.o
+@@ -149,6 +150,7 @@ obj-$(CONFIG_SM_DISPCC_8750) += dispcc-sm8750.o
+ obj-$(CONFIG_SM_DISPCC_MILOS) += dispcc-milos.o
+ obj-$(CONFIG_SM_GCC_4450) += gcc-sm4450.o
+ obj-$(CONFIG_SM_GCC_6115) += gcc-sm6115.o
++obj-$(CONFIG_SM_GCC_6225) += gcc-sm6225.o
+ obj-$(CONFIG_SM_GCC_6125) += gcc-sm6125.o
+ obj-$(CONFIG_SM_GCC_6350) += gcc-sm6350.o
+ obj-$(CONFIG_SM_GCC_6375) += gcc-sm6375.o
+@@ -163,6 +165,7 @@ obj-$(CONFIG_SM_GCC_8750) += gcc-sm8750.o
+ obj-$(CONFIG_SM_GCC_MILOS) += gcc-milos.o
+ obj-$(CONFIG_SM_GPUCC_4450) += gpucc-sm4450.o
+ obj-$(CONFIG_SM_GPUCC_6115) += gpucc-sm6115.o
++obj-$(CONFIG_SM_GPUCC_6225) += gpucc-sm6225.o
+ obj-$(CONFIG_SM_GPUCC_6125) += gpucc-sm6125.o
+ obj-$(CONFIG_SM_GPUCC_6350) += gpucc-sm6350.o
+ obj-$(CONFIG_SM_GPUCC_6375) += gpucc-sm6375.o
+diff --git a/drivers/clk/qcom/clk-alpha-pll.c b/drivers/clk/qcom/clk-alpha-pll.c
+index 05a54f38946697303958e751b7f4ffba96e60541..9eee3ac43aadb3ec0f612020ebcc09f2b78457f3 100644
+--- a/drivers/clk/qcom/clk-alpha-pll.c
++++ b/drivers/clk/qcom/clk-alpha-pll.c
+@@ -2258,7 +2258,26 @@ static void zonda_pll_adjust_l_val(unsigned long rate, unsigned long prate, u32
+ 	quotient = rate;
+ 	remainder = do_div(quotient, prate);
+ 
+-	*l = rate + (u32)(remainder * 2 >= prate);
++	*l = quotient + (u32)(remainder * 2 >= prate);
++}
++
++static unsigned long
++clk_zonda_pll_recalc_rate(struct clk_hw *hw, unsigned long parent_rate)
++{
++	struct clk_alpha_pll *pll = to_clk_alpha_pll(hw);
++	u32 l, frac, alpha_width = pll_alpha_width(pll);
++
++	if (regmap_read(pll->clkr.regmap, PLL_L_VAL(pll), &l))
++		return 0;
++
++	if (regmap_read(pll->clkr.regmap, PLL_ALPHA_VAL(pll), &frac))
++		return 0;
++
++	/* Zonda uses a signed fractional multiplier; L was rounded up. */
++	if (frac & PLL_ALPHA_MSB)
++		l--;
++
++	return alpha_pll_calc_rate(parent_rate, l, frac, alpha_width);
+ }
+ 
+ static int clk_zonda_pll_set_rate(struct clk_hw *hw, unsigned long rate,
+@@ -2278,7 +2297,7 @@ static int clk_zonda_pll_set_rate(struct clk_hw *hw, unsigned long rate,
+ 		return ret;
+ 
+ 	if (a & PLL_ALPHA_MSB)
+-		zonda_pll_adjust_l_val(rate, prate, &l);
++		zonda_pll_adjust_l_val(rrate, prate, &l);
+ 
+ 	regmap_write(pll->clkr.regmap, PLL_ALPHA_VAL(pll), a);
+ 	regmap_write(pll->clkr.regmap, PLL_L_VAL(pll), l);
+@@ -2286,6 +2305,9 @@ static int clk_zonda_pll_set_rate(struct clk_hw *hw, unsigned long rate,
+ 	if (!clk_hw_is_enabled(hw))
+ 		return 0;
+ 
++	if (pll->flags & SUPPORTS_DYNAMIC_UPDATE)
++		return __clk_alpha_pll_update_latch(pll);
++
+ 	/* Wait before polling for the frequency latch */
+ 	udelay(5);
+ 
+@@ -2309,7 +2331,7 @@ const struct clk_ops clk_alpha_pll_zonda_ops = {
+ 	.enable = clk_zonda_pll_enable,
+ 	.disable = clk_zonda_pll_disable,
+ 	.is_enabled = clk_trion_pll_is_enabled,
+-	.recalc_rate = clk_trion_pll_recalc_rate,
++	.recalc_rate = clk_zonda_pll_recalc_rate,
+ 	.determine_rate = clk_alpha_pll_determine_rate,
+ 	.set_rate = clk_zonda_pll_set_rate,
+ };
+diff --git a/drivers/cpufreq/cpufreq-dt-platdev.c b/drivers/cpufreq/cpufreq-dt-platdev.c
+index 47dd76acd31e52096ed9949b57a5aad27c928ae8..4c800848af5ddbada476feb9f51dd432628066ab 100644
+--- a/drivers/cpufreq/cpufreq-dt-platdev.c
++++ b/drivers/cpufreq/cpufreq-dt-platdev.c
+@@ -169,6 +169,7 @@ static const struct of_device_id blocklist[] __initconst = {
+ 	{ .compatible = "qcom,sdm845", },
+ 	{ .compatible = "qcom,sdx75", },
+ 	{ .compatible = "qcom,sm6115", },
++	{ .compatible = "qcom,sm6225", },
+ 	{ .compatible = "qcom,sm6125", },
+ 	{ .compatible = "qcom,sm6150", },
+ 	{ .compatible = "qcom,sm6350", },
+diff --git a/drivers/gpu/drm/msm/adreno/a6xx_catalog.c b/drivers/gpu/drm/msm/adreno/a6xx_catalog.c
+index b4f9fa45e372f93c842cae3ba045b68e0bbac8e1..729a98eae5479c244871cd6494f5f4dd8ff2ed81 100644
+--- a/drivers/gpu/drm/msm/adreno/a6xx_catalog.c
++++ b/drivers/gpu/drm/msm/adreno/a6xx_catalog.c
+@@ -689,15 +689,11 @@ static const struct adreno_info a6xx_gpus[] = {
+ 			.gmu_cgc_mode = 0x00020202,
+ 			.prim_fifo_threshold = 0x00080000,
+ 		},
+-		/*
+-		 * There are (at least) three SoCs implementing A610: SM6125
+-		 * (trinket), SM6115 (bengal) and SM6225 (khaje). Trinket does
+-		 * not have speedbinning, as only a single SKU exists and we
+-		 * don't support khaje upstream yet.  Hence, this matching
+-		 * table is only valid for bengal.
+-		 */
++		/* SM6115 (Bengal) and SM6225 (Khaje) have speed bins. */
+ 		.speedbins = ADRENO_SPEEDBINS(
+ 			{ 0,   0 },
++			{ 235, 1 }, /* Khaje */
++			{ 216, 2 }, /* Khaje */
+ 			{ 206, 1 },
+ 			{ 200, 2 },
+ 			{ 157, 3 },
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.c
+index 9f8d1bba9139a7e09ee321cf1b6f30f96890918f..b85288d6dcf76003214640378fbc09fe648e5ed7 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.c
+@@ -712,6 +712,7 @@ static const struct dpu_qos_lut_entry sc7180_qos_nrt[] = {
+ #include "catalog/dpu_6_4_sm6350.h"
+ #include "catalog/dpu_6_5_qcm2290.h"
+ #include "catalog/dpu_6_9_sm6375.h"
++#include "catalog/dpu_6_10_sm6225.h"
+ 
+ #include "catalog/dpu_7_0_sm8350.h"
+ #include "catalog/dpu_7_2_sc7280.h"
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.h b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.h
+index f0768f54e9b3d5a3f5a7bec4b66127f2e2284cfd..f54efe8af712bfd8acc667a0db8f321beed4c923 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.h
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.h
+@@ -765,6 +765,7 @@ extern const struct dpu_mdss_cfg dpu_sm7150_cfg;
+ extern const struct dpu_mdss_cfg dpu_sm8250_cfg;
+ extern const struct dpu_mdss_cfg dpu_sc7180_cfg;
+ extern const struct dpu_mdss_cfg dpu_sm6115_cfg;
++extern const struct dpu_mdss_cfg dpu_sm6225_cfg;
+ extern const struct dpu_mdss_cfg dpu_sm6125_cfg;
+ extern const struct dpu_mdss_cfg dpu_sm6150_cfg;
+ extern const struct dpu_mdss_cfg dpu_sm6350_cfg;
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
+index bc1a0164714115fc665e4e51679d88bccbfe1855..e067bb374a4206b098c83df0facbc9d9a12ad895 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
+@@ -1520,6 +1520,7 @@ static const struct of_device_id dpu_dt_match[] = {
+ 	{ .compatible = "qcom,sc8180x-dpu", .data = &dpu_sc8180x_cfg, },
+ 	{ .compatible = "qcom,sc8280xp-dpu", .data = &dpu_sc8280xp_cfg, },
+ 	{ .compatible = "qcom,sm6115-dpu", .data = &dpu_sm6115_cfg, },
++	{ .compatible = "qcom,sm6225-dpu", .data = &dpu_sm6225_cfg, },
+ 	{ .compatible = "qcom,sm6125-dpu", .data = &dpu_sm6125_cfg, },
+ 	{ .compatible = "qcom,sm6150-dpu", .data = &dpu_sm6150_cfg, },
+ 	{ .compatible = "qcom,sm6350-dpu", .data = &dpu_sm6350_cfg, },
+diff --git a/drivers/gpu/drm/msm/msm_mdss.c b/drivers/gpu/drm/msm/msm_mdss.c
+index 4dbb1b1d879f1bda5473fbc6e35783776199b234..fad63f10074c993fbcb90bc3acf0dca14e09c53c 100644
+--- a/drivers/gpu/drm/msm/msm_mdss.c
++++ b/drivers/gpu/drm/msm/msm_mdss.c
+@@ -564,6 +564,7 @@ static const struct of_device_id mdss_dt_match[] = {
+ 	{ .compatible = "qcom,sc8180x-mdss", .data = &data_76k8 },
+ 	{ .compatible = "qcom,sc8280xp-mdss", .data = &data_76k8 },
+ 	{ .compatible = "qcom,sm6115-mdss", .data = &data_76k8 },
++	{ .compatible = "qcom,sm6225-mdss", .data = &data_76k8 },
+ 	{ .compatible = "qcom,sm6125-mdss", .data = &data_76k8 },
+ 	{ .compatible = "qcom,sm6150-mdss", .data = &data_76k8 },
+ 	{ .compatible = "qcom,sm6350-mdss", .data = &data_76k8 },
+diff --git a/drivers/gpu/drm/panel/Kconfig b/drivers/gpu/drm/panel/Kconfig
+index 967265ed6fc96de06e07963f37c814772e269ffb..6a7b1995321a02e3bc3dd947e9d5dc374bb53ef7 100644
+--- a/drivers/gpu/drm/panel/Kconfig
++++ b/drivers/gpu/drm/panel/Kconfig
+@@ -1171,4 +1171,13 @@ config DRM_PANEL_XINPENG_XPP055C272
+ 	  Say Y here if you want to enable support for the Xinpeng
+ 	  XPP055C272 controller for 720x1280 LCD panels with MIPI/RGB/SPI
+ 	  system interfaces.
++
++config DRM_PANEL_XIAOMI_38_0C
++	tristate "Xiaomi K7 38 0C DSI panel"
++	select DRM_DISPLAY_HELPER
++	depends on OF && DRM_MIPI_DSI && BACKLIGHT_CLASS_DEVICE
++	select DRM_DISPLAY_DSC_HELPER
++	help
++	  Driver for the 1080x2400 DSC panel on Redmi Note 11 4G handsets.
++
+ endmenu
+diff --git a/drivers/gpu/drm/panel/Makefile b/drivers/gpu/drm/panel/Makefile
+index 3615a761b44f9de0b4a653be157d8e0bcbc8f6b7..7477830d1413c3177f8525567f591e82de0c2fe1 100644
+--- a/drivers/gpu/drm/panel/Makefile
++++ b/drivers/gpu/drm/panel/Makefile
+@@ -116,3 +116,4 @@ obj-$(CONFIG_DRM_PANEL_VISIONOX_VTDR6130) += panel-visionox-vtdr6130.o
+ obj-$(CONFIG_DRM_PANEL_VISIONOX_R66451) += panel-visionox-r66451.o
+ obj-$(CONFIG_DRM_PANEL_WIDECHIPS_WS2401) += panel-widechips-ws2401.o
+ obj-$(CONFIG_DRM_PANEL_XINPENG_XPP055C272) += panel-xinpeng-xpp055c272.o
++obj-$(CONFIG_DRM_PANEL_XIAOMI_38_0C) += panel-xiaomi-38-0c.o
+diff --git a/drivers/input/touchscreen/edt-ft5x06.c b/drivers/input/touchscreen/edt-ft5x06.c
+index 4efdb467b6c614b348e4db4299f3e32cc285f29b..f8967ef1fe34d91b63f9047797c1dc5b3824e2c3 100644
+--- a/drivers/input/touchscreen/edt-ft5x06.c
++++ b/drivers/input/touchscreen/edt-ft5x06.c
+@@ -1522,6 +1522,7 @@ static const struct of_device_id edt_ft5x06_of_match[] = {
+ 	{ .compatible = "edt,edt-ft5406", .data = &edt_ft5x06_data },
+ 	{ .compatible = "edt,edt-ft5506", .data = &edt_ft5506_data },
+ 	{ .compatible = "evervision,ev-ft5726", .data = &edt_ft5506_data },
++	{ .compatible = "focaltech,ft3418", .data = &edt_ft5506_data },
+ 	{ .compatible = "focaltech,ft5426", .data = &edt_ft5506_data },
+ 	{ .compatible = "focaltech,ft5452", .data = &edt_ft5452_data },
+ 	/* Note focaltech vendor prefix for compatibility with ft6236.c */
+diff --git a/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c b/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
+index b6493e92343bec0983d7a88cf646552acc3da776..c1bb66db62c6ebb1dabcf1a5095cfe04c1ff29b8 100644
+--- a/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
++++ b/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
+@@ -45,6 +45,8 @@ static const struct of_device_id qcom_smmu_actlr_client_of_match[] = {
+ 			.data = (const void *) (PREFETCH_SHALLOW | CPRE | CMTLB) },
+ 	{ .compatible = "qcom,sc7280-venus",
+ 			.data = (const void *) (PREFETCH_SHALLOW | CPRE | CMTLB) },
++	{ .compatible = "qcom,sm6225-mdss",
++			.data = (const void *) (PREFETCH_SHALLOW | CPRE | CMTLB) },
+ 	{ .compatible = "qcom,sm8550-mdss",
+ 			.data = (const void *) (PREFETCH_DEFAULT | CMTLB) },
+ 	{ }
+@@ -390,6 +392,7 @@ static const struct of_device_id qcom_smmu_client_of_match[] __maybe_unused = {
+ 	{ .compatible = "qcom,sdm845-mdss" },
+ 	{ .compatible = "qcom,sdm845-mss-pil" },
+ 	{ .compatible = "qcom,sm6115-mdss" },
++	{ .compatible = "qcom,sm6225-mdss" },
+ 	{ .compatible = "qcom,sm6350-mdss" },
+ 	{ .compatible = "qcom,sm6375-mdss" },
+ 	{ .compatible = "qcom,sm8150-mdss" },
+diff --git a/drivers/nfc/Kconfig b/drivers/nfc/Kconfig
+index 288c6f1c697922e3a19ba42ee05af945558ad826..d501774b1429eff2267c5f99f75f52b6874006d9 100644
+--- a/drivers/nfc/Kconfig
++++ b/drivers/nfc/Kconfig
+@@ -70,4 +70,12 @@ source "drivers/nfc/st-nci/Kconfig"
+ source "drivers/nfc/nxp-nci/Kconfig"
+ source "drivers/nfc/s3fwrn5/Kconfig"
+ source "drivers/nfc/st95hf/Kconfig"
++
++config NFC_ST21NFC
++	tristate "ST21NFC Android I2C transport"
++	depends on I2C && GPIOLIB
++	help
++	  Expose the ST21NFC controller to the Android ST NFC HAL through
++	  /dev/st21nfc. The HAL handles the NCI protocol.
++
+ endmenu
+diff --git a/drivers/nfc/Makefile b/drivers/nfc/Makefile
+index 7b1bfde1d971a44d5083827899e6f77d0677f9c2..3a26fe067163a433d825318a703718f0bcd642c9 100644
+--- a/drivers/nfc/Makefile
++++ b/drivers/nfc/Makefile
+@@ -18,3 +18,4 @@ obj-$(CONFIG_NFC_NXP_NCI)	+= nxp-nci/
+ obj-$(CONFIG_NFC_S3FWRN5)	+= s3fwrn5/
+ obj-$(CONFIG_NFC_ST95HF)	+= st95hf/
+ obj-$(CONFIG_NFC_VIRTUAL_NCI)	+= virtual_ncidev.o
++obj-$(CONFIG_NFC_ST21NFC) += st21nfc.o
+diff --git a/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c b/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c
+index 8af777f7ddd0385a6bb9d9b9563f0e6329699cd3..7d1bc0b5b4709855147dddd75af312b0f1d6cb65 100644
+--- a/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c
++++ b/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c
+@@ -2195,6 +2195,9 @@ static const struct of_device_id qmp_ufs_of_match_table[] = {
+ 	}, {
+ 		.compatible = "qcom,sm6125-qmp-ufs-phy",
+ 		.data = &sm6115_ufsphy_cfg,
++	}, {
++		.compatible = "qcom,sm6225-qmp-ufs-phy",
++		.data = &sm8150_ufsphy_cfg,
+ 	}, {
+ 		.compatible = "qcom,sm6350-qmp-ufs-phy",
+ 		.data = &sdm845_ufsphy_cfg,
+diff --git a/drivers/pinctrl/qcom/Kconfig.msm b/drivers/pinctrl/qcom/Kconfig.msm
+index 69a5b47adedc2a65623b427e5a98af12e42e0011..e2ba9d5ac4f85681d775da22e3dd1f0e47be6c03 100644
+--- a/drivers/pinctrl/qcom/Kconfig.msm
++++ b/drivers/pinctrl/qcom/Kconfig.msm
+@@ -349,6 +349,14 @@ config PINCTRL_SM6115
+ 	 Qualcomm Technologies Inc TLMM block found on the Qualcomm
+ 	 Technologies Inc SM6115 and SM4250 platforms.
+ 
++config PINCTRL_SM6225
++	tristate "Qualcomm SM6225 pin controller driver"
++	depends on ARM64 || COMPILE_TEST
++	help
++	 This is the pinctrl, pinmux, pinconf and gpiolib driver for the
++	 Qualcomm Technologies Inc TLMM block found on the Qualcomm
++	 Technologies Inc SM6225 platforms.
++
+ config PINCTRL_SM6125
+ 	tristate "Qualcomm Technologies Inc SM6125 pin controller driver"
+ 	depends on ARM64 || COMPILE_TEST
+diff --git a/drivers/pinctrl/qcom/Makefile b/drivers/pinctrl/qcom/Makefile
+index 9d7ada203d4cbf84cfd34982650eeadefa99b0ee..dc36ee6f3b83b748d30595658ad54f6175bde75e 100644
+--- a/drivers/pinctrl/qcom/Makefile
++++ b/drivers/pinctrl/qcom/Makefile
+@@ -54,6 +54,7 @@ obj-$(CONFIG_PINCTRL_SDX75) += pinctrl-sdx75.o
+ obj-$(CONFIG_PINCTRL_SM4250_LPASS_LPI) += pinctrl-sm4250-lpass-lpi.o
+ obj-$(CONFIG_PINCTRL_SM4450) += pinctrl-sm4450.o
+ obj-$(CONFIG_PINCTRL_SM6115) += pinctrl-sm6115.o
++obj-$(CONFIG_PINCTRL_SM6225) += pinctrl-sm6225.o
+ obj-$(CONFIG_PINCTRL_SM6115_LPASS_LPI) += pinctrl-sm6115-lpass-lpi.o
+ obj-$(CONFIG_PINCTRL_SM6125) += pinctrl-sm6125.o
+ obj-$(CONFIG_PINCTRL_SM6350) += pinctrl-sm6350.o
+diff --git a/drivers/power/supply/Kconfig b/drivers/power/supply/Kconfig
+index dca4be23ee709581ff8ef68addd8ca2513f7ac93..297d7aa20871e955560a374654a0606dd7e1e7b0 100644
+--- a/drivers/power/supply/Kconfig
++++ b/drivers/power/supply/Kconfig
+@@ -1097,4 +1097,11 @@ config FUEL_GAUGE_MM8013
+ 	  the state of charge, temperature, cycle count, actual and design
+ 	  capacity, etc.
+ 
++config BATTERY_SPES
++	tristate "Redmi Note 11 4G read-only battery gauges"
++	depends on I2C
++	help
++	  Read state of charge and cell voltage from the SM5602 or the
++	  fuel gauge address of the MAX77729 without reconfiguring either.
++
+ endif # POWER_SUPPLY
+diff --git a/drivers/power/supply/Makefile b/drivers/power/supply/Makefile
+index 99a820d38197cd00d40ab8a87dfd4f9c0d3f9e7b..f9adcede3c50f975696d5a24dbfc9dd8ee30cbab 100644
+--- a/drivers/power/supply/Makefile
++++ b/drivers/power/supply/Makefile
+@@ -125,3 +125,4 @@ obj-$(CONFIG_CHARGER_SURFACE)	+= surface_charger.o
+ obj-$(CONFIG_BATTERY_UG3105)	+= ug3105_battery.o
+ obj-$(CONFIG_CHARGER_QCOM_SMB2)	+= qcom_smbx.o
+ obj-$(CONFIG_FUEL_GAUGE_MM8013)	+= mm8013.o
++obj-$(CONFIG_BATTERY_SPES) += spes-fg.o
+diff --git a/drivers/soc/qcom/qcom_pd_mapper.c b/drivers/soc/qcom/qcom_pd_mapper.c
+index 6384f271953d40614fec87c04f84464d3c9c6a86..16a3b154314e3fbe18aca88bd92b5e385a4c7566 100644
+--- a/drivers/soc/qcom/qcom_pd_mapper.c
++++ b/drivers/soc/qcom/qcom_pd_mapper.c
+@@ -574,6 +574,7 @@ static const struct of_device_id qcom_pdm_domains[] __maybe_unused = {
+ 	{ .compatible = "qcom,sdm845", .data = sdm845_domains, },
+ 	{ .compatible = "qcom,sm4250", .data = sm6115_domains, },
+ 	{ .compatible = "qcom,sm6115", .data = sm6115_domains, },
++	{ .compatible = "qcom,sm6225", .data = sm6115_domains, },
+ 	{ .compatible = "qcom,sm6350", .data = sm6350_domains, },
+ 	{ .compatible = "qcom,sm7150", .data = sm7150_domains, },
+ 	{ .compatible = "qcom,sm7225", .data = sm6350_domains, },
+diff --git a/drivers/soc/qcom/ubwc_config.c b/drivers/soc/qcom/ubwc_config.c
+index 15d373bff231d770e00fe0aee1b5a95c7b8a6305..32ada60281301b7f9c2f54d25872aa69958f2d8c 100644
+--- a/drivers/soc/qcom/ubwc_config.c
++++ b/drivers/soc/qcom/ubwc_config.c
+@@ -255,6 +255,7 @@ static const struct of_device_id qcom_ubwc_configs[] __maybe_unused = {
+ 	{ .compatible = "qcom,sdm845", .data = &sdm845_data, },
+ 	{ .compatible = "qcom,sm4250", .data = &sm6115_data, },
+ 	{ .compatible = "qcom,sm6115", .data = &sm6115_data, },
++	{ .compatible = "qcom,sm6225", .data = &sm6115_data, },
+ 	{ .compatible = "qcom,sm6125", .data = &sm6125_data, },
+ 	{ .compatible = "qcom,sm6150", .data = &sm6150_data, },
+ 	{ .compatible = "qcom,sm6350", .data = &sm6350_data, },
+diff --git a/drivers/ufs/host/ufs-qcom.c b/drivers/ufs/host/ufs-qcom.c
+index a80c6998406dbc88c25dbd9977699ba481207efe..d4ee608b3b46680fe3057e0919cf880309a42ebd 100644
+--- a/drivers/ufs/host/ufs-qcom.c
++++ b/drivers/ufs/host/ufs-qcom.c
+@@ -1649,6 +1649,7 @@ static int ufs_qcom_set_clk_40ns_cycles(struct ufs_hba *hba,
+ 		cycles_in_40ns = 12;
+ 		break;
+ 	case UNIPRO_CORE_CLK_FREQ_201_5_MHZ:
++	case UNIPRO_CORE_CLK_FREQ_200_MHZ:
+ 		cycles_in_40ns = 8;
+ 		break;
+ 	case UNIPRO_CORE_CLK_FREQ_150_MHZ:
+@@ -1660,6 +1661,7 @@ static int ufs_qcom_set_clk_40ns_cycles(struct ufs_hba *hba,
+ 	case  UNIPRO_CORE_CLK_FREQ_75_MHZ:
+ 		cycles_in_40ns = 3;
+ 		break;
++	case UNIPRO_CORE_CLK_FREQ_50_MHZ:
+ 	case UNIPRO_CORE_CLK_FREQ_37_5_MHZ:
+ 		cycles_in_40ns = 2;
+ 		break;
+diff --git a/drivers/ufs/host/ufs-qcom.h b/drivers/ufs/host/ufs-qcom.h
+index 5f979daabd5323184eeee137cc8ecc076193979e..ef2f91b47a89e3fec107c0129c100ae878fc96df 100644
+--- a/drivers/ufs/host/ufs-qcom.h
++++ b/drivers/ufs/host/ufs-qcom.h
+@@ -215,9 +215,11 @@ enum {
+ 
+ /* QCOM UFS host controller core clk frequencies */
+ #define UNIPRO_CORE_CLK_FREQ_37_5_MHZ          38
++#define UNIPRO_CORE_CLK_FREQ_50_MHZ            50
+ #define UNIPRO_CORE_CLK_FREQ_75_MHZ            75
+ #define UNIPRO_CORE_CLK_FREQ_100_MHZ           100
+ #define UNIPRO_CORE_CLK_FREQ_150_MHZ           150
++#define UNIPRO_CORE_CLK_FREQ_200_MHZ           200
+ #define UNIPRO_CORE_CLK_FREQ_300_MHZ           300
+ #define UNIPRO_CORE_CLK_FREQ_201_5_MHZ         202
+ #define UNIPRO_CORE_CLK_FREQ_403_MHZ           403
