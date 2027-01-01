@@ -6,6 +6,7 @@
 #include <linux/backlight.h>
 #include <linux/delay.h>
 #include <linux/gpio/consumer.h>
+#include <linux/init.h>
 #include <linux/mod_devicetable.h>
 #include <linux/module.h>
 #include <linux/regulator/consumer.h>
@@ -17,11 +18,31 @@
 #include <drm/drm_panel.h>
 #include <drm/drm_probe_helper.h>
 
+/*
+ * Panel revision is independent of the power board ID. ABL supplies the
+ * downstream DSI node name. A boot image without this argument can set
+ * panel_xiaomi_38_0c.revision_b=1 for a known 0B panel.
+ */
+static bool revision_b;
+module_param(revision_b, bool, 0444);
+MODULE_PARM_DESC(revision_b, "Use the K7 38 0C 0B command sequence");
+
+#ifndef MODULE
+static int __init xiaomi_38_0c_display(char *name)
+{
+	if (strstr(name, "k7_38_0c_0b") || strstr(name, "k7-38-0c-0b"))
+		revision_b = true;
+	return 1;
+}
+__setup("msm_drm.dsi_display0=", xiaomi_38_0c_display);
+#endif
+
 struct xiaomi_38_0c {
 	struct drm_panel panel;
 	struct mipi_dsi_device *dsi;
 	struct drm_dsc_config dsc;
 	struct regulator *supply;
+	struct gpio_desc *enable_gpio;
 	struct gpio_desc *reset_gpio;
 };
 
@@ -41,46 +62,10 @@ static void xiaomi_38_0c_reset(struct xiaomi_38_0c *ctx)
 	usleep_range(10000, 11000);
 }
 
-static int xiaomi_38_0c_on(struct xiaomi_38_0c *ctx)
+static void xiaomi_38_0c_dsc_init(struct mipi_dsi_multi_context *dsi_ctx)
 {
-	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
-
-	mipi_dsi_dcs_exit_sleep_mode_multi(&dsi_ctx);
-	mipi_dsi_msleep(&dsi_ctx, 20);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf1, 0x5a, 0x5a, 0x5a, 0x5a);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb0, 0x00, 0x2c, 0xe0, 0x01);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe0,
-				     0x00, 0x03, 0x95, 0x07, 0x85, 0x03, 0x39,
-				     0x05, 0x6d, 0x05, 0x51);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb0, 0x00, 0x41, 0xe0, 0x01);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe0, 0x03);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf1, 0xa5, 0xa5, 0xa5, 0xa5);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf1, 0x5a, 0x5a);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb2, 0x01, 0x30);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf1, 0xa5, 0xa5);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf1, 0x5a, 0x5a, 0x5a, 0x5a);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb0, 0x00, 0x08, 0xea, 0x01);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xea, 0xf4, 0x89);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb0, 0x00, 0x0a, 0xea, 0x01);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xea, 0x55, 0x01, 0x04);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb0, 0x00, 0x0d, 0xea, 0x01);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xea, 0xff, 0xff);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb0, 0x00, 0x74, 0xe1, 0x01);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe1, 0x3f);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb0, 0x00, 0x10, 0xea, 0x01);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xea, 0x01);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf1, 0xa5, 0xa5, 0xa5, 0xa5);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf1, 0x5a, 0x5a, 0x5a, 0x5a);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb0, 0x00, 0x32, 0xf6, 0x01);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf6,
-				     0x24, 0x00, 0x19, 0x00, 0x00);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf1, 0xa5, 0xa5, 0xa5, 0xa5);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf1, 0x5a, 0x5a);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb0, 0x00, 0x09, 0xcd);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xcd, 0x08, 0x48, 0x20);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf1, 0xa5, 0xa5);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x9d, 0x01);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x9e,
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x9d, 0x01);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x9e,
 				     0x11, 0x00, 0x00, 0x89, 0x30, 0x80, 0x09,
 				     0x60, 0x04, 0x38, 0x00, 0x28, 0x02, 0x1c,
 				     0x02, 0x1c, 0x02, 0x00, 0x02, 0x0e, 0x00,
@@ -94,20 +79,116 @@ static int xiaomi_38_0c_on(struct xiaomi_38_0c *ctx)
 				     0x19, 0xf8, 0x1a, 0x38, 0x1a, 0x78, 0x1a,
 				     0xb6, 0x2a, 0xf6, 0x2b, 0x34, 0x2b, 0x74,
 				     0x3b, 0x74, 0x6b, 0xf4, 0x00);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf1, 0x5a, 0x5a);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x60, 0x21);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf7, 0x07);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf1, 0xa5, 0xa5);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf1, 0x5a, 0x5a);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb0, 0x00, 0x0d, 0xb2, 0x01);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb2, 0x20);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb0, 0x00, 0x0c, 0xb2, 0x01);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb2, 0x30);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf1, 0xa5, 0xa5);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x53, 0x30);
-	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf7, 0x07);
-	mipi_dsi_msleep(&dsi_ctx, 100);
-	mipi_dsi_dcs_set_display_on_multi(&dsi_ctx);
+}
+
+static void xiaomi_38_0c_on_a(struct mipi_dsi_multi_context *dsi_ctx)
+{
+	mipi_dsi_dcs_exit_sleep_mode_multi(dsi_ctx);
+	mipi_dsi_msleep(dsi_ctx, 20);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf1, 0x5a, 0x5a, 0x5a, 0x5a);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x00, 0x2c, 0xe0, 0x01);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xe0, 0x00, 0x03, 0x95, 0x07, 0x85, 0x03, 0x39,
+				    0x05, 0x6d, 0x05, 0x51);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x00, 0x41, 0xe0, 0x01);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xe0, 0x03);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf1, 0xa5, 0xa5, 0xa5, 0xa5);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf1, 0x5a, 0x5a);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb2, 0x01, 0x30);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf1, 0xa5, 0xa5);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf1, 0x5a, 0x5a, 0x5a, 0x5a);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x00, 0x08, 0xea, 0x01);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xea, 0xf4, 0x89);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x00, 0x0a, 0xea, 0x01);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xea, 0x55, 0x01, 0x04);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x00, 0x0d, 0xea, 0x01);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xea, 0xff, 0xff);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x00, 0x74, 0xe1, 0x01);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xe1, 0x3f);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x00, 0x10, 0xea, 0x01);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xea, 0x01);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf1, 0xa5, 0xa5, 0xa5, 0xa5);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf1, 0x5a, 0x5a, 0x5a, 0x5a);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x00, 0x32, 0xf6, 0x01);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf6, 0x24, 0x00, 0x19, 0x00, 0x00);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf1, 0xa5, 0xa5, 0xa5, 0xa5);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf1, 0x5a, 0x5a);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x00, 0x09, 0xcd);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xcd, 0x08, 0x48, 0x20);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf1, 0xa5, 0xa5);
+	xiaomi_38_0c_dsc_init(dsi_ctx);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf1, 0x5a, 0x5a);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x60, 0x21);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf7, 0x07);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf1, 0xa5, 0xa5);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf1, 0x5a, 0x5a);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x00, 0x0d, 0xb2, 0x01);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb2, 0x20);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x00, 0x0c, 0xb2, 0x01);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb2, 0x30);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf1, 0xa5, 0xa5);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x53, 0x30);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf7, 0x07);
+	mipi_dsi_msleep(dsi_ctx, 100);
+	mipi_dsi_dcs_set_display_on_multi(dsi_ctx);
+}
+
+static void xiaomi_38_0c_on_b(struct mipi_dsi_multi_context *dsi_ctx)
+{
+	mipi_dsi_dcs_exit_sleep_mode_multi(dsi_ctx);
+	mipi_dsi_msleep(dsi_ctx, 80);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0x5a, 0x5a);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb2, 0x01, 0x31);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0xa5, 0xa5);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0x5a, 0x5a);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfc, 0x5a, 0x5a);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xe1, 0x8b);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xed, 0x00, 0x01);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x00, 0x06, 0xf4);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf4, 0x1f);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0xa5, 0xa5);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfc, 0xa5, 0xa5);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0x5a, 0x5a);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfc, 0x5a, 0x5a);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x00, 0x11, 0xfe);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfe, 0x00);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0xa5, 0xa5);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfc, 0xa5, 0xa5);
+	xiaomi_38_0c_dsc_init(dsi_ctx);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0x5a, 0x5a);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x60, 0x21);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf7, 0x0b);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0xa5, 0xa5);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0x5a, 0x5a);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x00, 0x0d, 0xb2);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb2, 0x20);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb0, 0x00, 0x0c, 0xb2);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xb2, 0x30);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0xa5, 0xa5);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0x53, 0x28);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf7, 0x0b);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0x5a, 0x5a);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xcd, 0x29, 0x00, 0x08);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0xa5, 0xa5);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0x5a, 0x5a);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfc, 0x5a, 0x5a);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfe, 0xb0);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfe, 0x30);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf7, 0x0b);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xfc, 0xa5, 0xa5);
+	mipi_dsi_dcs_write_seq_multi(dsi_ctx, 0xf0, 0xa5, 0xa5);
+	mipi_dsi_msleep(dsi_ctx, 100);
+	mipi_dsi_dcs_set_display_on_multi(dsi_ctx);
+	mipi_dsi_msleep(dsi_ctx, 30);
+}
+
+static int xiaomi_38_0c_on(struct xiaomi_38_0c *ctx)
+{
+	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
+
+	if (revision_b)
+		xiaomi_38_0c_on_b(&dsi_ctx);
+	else
+		xiaomi_38_0c_on_a(&dsi_ctx);
 
 	return dsi_ctx.accum_err;
 }
@@ -115,11 +196,16 @@ static int xiaomi_38_0c_on(struct xiaomi_38_0c *ctx)
 static int xiaomi_38_0c_off(struct xiaomi_38_0c *ctx)
 {
 	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
+	unsigned long flags = ctx->dsi->mode_flags;
 
+	/* The 0B shutdown sequence is transmitted in high-speed mode. */
+	if (revision_b)
+		ctx->dsi->mode_flags &= ~MIPI_DSI_MODE_LPM;
 	mipi_dsi_dcs_set_display_off_multi(&dsi_ctx);
 	mipi_dsi_usleep_range(&dsi_ctx, 10000, 11000);
 	mipi_dsi_dcs_enter_sleep_mode_multi(&dsi_ctx);
 	mipi_dsi_msleep(&dsi_ctx, 150);
+	ctx->dsi->mode_flags = flags;
 
 	return dsi_ctx.accum_err;
 }
@@ -134,6 +220,12 @@ static int xiaomi_38_0c_prepare(struct drm_panel *panel)
 	ret = regulator_enable(ctx->supply);
 	if (ret < 0) {
 		dev_err(dev, "Failed to enable regulator: %d\n", ret);
+		return ret;
+	}
+
+	ret = gpiod_direction_output(ctx->enable_gpio, 1);
+	if (ret < 0) {
+		regulator_disable(ctx->supply);
 		return ret;
 	}
 
@@ -159,6 +251,7 @@ static int xiaomi_38_0c_prepare(struct drm_panel *panel)
 
 power_off:
 	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
+	gpiod_set_value_cansleep(ctx->enable_gpio, 0);
 	regulator_disable(ctx->supply);
 	return ret;
 }
@@ -174,6 +267,7 @@ static int xiaomi_38_0c_unprepare(struct drm_panel *panel)
 		dev_err(dev, "Failed to un-initialize panel: %d\n", ret);
 
 	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
+	gpiod_set_value_cansleep(ctx->enable_gpio, 0);
 	regulator_disable(ctx->supply);
 
 	return 0;
@@ -253,6 +347,11 @@ static int xiaomi_38_0c_probe(struct mipi_dsi_device *dsi)
 	if (IS_ERR(ctx->supply))
 		return dev_err_probe(dev, PTR_ERR(ctx->supply),
 				     "Failed to get vddio regulator\n");
+
+	ctx->enable_gpio = devm_gpiod_get(dev, "enable", GPIOD_ASIS);
+	if (IS_ERR(ctx->enable_gpio))
+		return dev_err_probe(dev, PTR_ERR(ctx->enable_gpio),
+				     "Failed to get enable-gpios\n");
 
 	ctx->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_OUT_HIGH);
 	if (IS_ERR(ctx->reset_gpio))

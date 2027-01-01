@@ -23,4 +23,12 @@
 		interrupts-extended = <&tlmm 105 IRQ_TYPE_EDGE_FALLING>;
 		status = "disabled";
 	};
+
+	/* Only enable the charge pump after porting the thermal policy. */
+	charger@66 {
+		compatible = "sc,sc8551-standalone";
+		reg = <0x66>;
+		interrupts-extended = <&tlmm 84 IRQ_TYPE_EDGE_FALLING>;
+		status = "disabled";
+	};
 };

@@ -70,10 +70,24 @@ class Tree:
         return self.get("/__symbols__", name)
 
 
-def identity(dt, variant):
-    dt.expect("/", "qcom,board-id", [BOARDS[variant], 0])
+def board_name(dt):
+    # Stock trees have different compatible strings and may omit symbols.
     dt.expect("/", "qcom,msm-id", SOC)
     dt.expect("/", "qcom,pmic-id", PMIC)
+    ids = [int(v, 16) for v in dt.get("/", "qcom,board-id", "x").split()]
+    for variant, board_id in BOARDS.items():
+        if ids == [board_id, 0]:
+            return variant
+    raise ValueError(f"Unknown qcom,board-id {ids!r}. No overlay selected")
+
+
+def identify(path):
+    variant = board_name(Tree(path))
+    print(f"{variant} (0x{BOARDS[variant]:05x})  {PREFIX}{variant}-board.dtbo")
+
+
+def identity(dt, variant):
+    require(board_name(dt) == variant, f"{dt.path.name}: wrong qcom,board-id for {variant}")
     dt.expect("/", "compatible", f"xiaomi,{variant} qcom,sm6225")
 
 
@@ -84,10 +98,14 @@ def check_board(dt, variant):
                  "gpi_dma0", "sdhc_2", "pon_pwrkey", "pon_resin"):
         dt.expect(dt.label(name), "status", "okay")
     dt.expect(dt.label("usb_dwc3"), "dr_mode", "peripheral")
-    dt.expect(dt.label("mdss_dsi0") + "/panel@0", "compatible", "xiaomi,38-0c")
     dt.expect("/reserved-memory/ramoops@5d000000", "reg", [0, 0x5d000000, 0, 0x400000])
     dt.expect("/reserved-memory/memory@56610000", "reg", [0, 0x56610000, 0, 0x5000])
     tlmm = int(dt.get(dt.label("tlmm"), "phandle", "x"), 16)
+    panel = dt.label("mdss_dsi0") + "/panel@0"
+    pmgpio = int(dt.get(dt.label("pm6125_gpios"), "phandle", "x"), 16)
+    dt.expect(panel, "compatible", "xiaomi,38-0c")
+    dt.expect(panel, "enable-gpios", [pmgpio, 9, 0])
+    dt.expect(panel, "reset-gpios", [tlmm, 82, 1])
     touch = dt.label("i2c2") + "/touchscreen@38"
     dt.expect(touch, "compatible", "focaltech,ft3418")
     dt.expect(touch, "interrupts-extended", [tlmm, 80, 2])
@@ -96,13 +114,17 @@ def check_board(dt, variant):
     power = dt.label("i2c1")
     maxim = variant == "spes"
     gauge = "fuel-gauge@36" if maxim else "fuel-gauge@71"
-    devices = {gauge, "charger@65"}
+    pump = "charger@65" if maxim else "charger@66"
+    devices = {gauge, pump}
     devices.update({"pmic@66"} if maxim else {"charger@6a", "typec@4e"})
     require(dt.children(power) == devices, f"{variant}: unexpected power board")
     dt.expect(f"{power}/{gauge}", "compatible",
               "maxim,max77729-fuel-gauge" if maxim else "siliconmitus,sm5602")
     dt.expect(f"{power}/{gauge}", "reg", [0x36 if maxim else 0x71])
+    dt.expect(f"{power}/{pump}", "compatible", "sc,sc8551-standalone")
+    dt.expect(f"{power}/{pump}", "interrupts-extended", [tlmm, 84, 2])
     for dev in devices - {gauge}:
+        dt.expect(f"{power}/{dev}", "reg", [int(dev.split("@")[1], 16)])
         dt.expect(f"{power}/{dev}", "status", "disabled")
 
     nfc = variant == "spesn"
@@ -141,6 +163,7 @@ def package(source, dest):
     base = source / (PREFIX + "spes-common.dtb")
     Tree(base).expect("/", "qcom,board-id", [0, 0])
     Tree(base).expect("/", "qcom,msm-id", SOC)
+    Tree(base).expect("/", "qcom,pmic-id", PMIC)
     overlays = [source / f"{PREFIX}{v}-board.dtbo" for v in BOARDS]
     merged = [source / f"{PREFIX}{v}.dtb" for v in BOARDS]
     data = table([p.read_bytes() for p in overlays])
@@ -168,7 +191,7 @@ def package(source, dest):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser()
     sub = cli.add_subparsers(required=True)
-    for function in (config, image, package):
+    for function in (config, image, identify, package):
         cmd = sub.add_parser(function.__name__)
         cmd.set_defaults(function=function)
         cmd.add_argument("path", type=Path)

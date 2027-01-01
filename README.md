@@ -2,11 +2,11 @@
 
 Experimental ARM64 port for the Snapdragon 680 (SM6225, Khaje) Redmi Note 11 4G family. **Hardware boot and Android compatibility are unverified. Do not flash the raw outputs.** The target is one kernel with a shared device tree and three hardware overlays.
 
-| Handset | DT target | Qualcomm board ID | Fuel gauge | SE4 |
-| --- | --- | --- | --- | --- |
-| Global | `spes` | `0x20022 0` | MAX77729 | Debug UART |
-| NFC | `spesn` | `0x30022 0` | SM5602 | ST21NFC over I²C |
-| Global, later power board | `spes-sm5602` | `0x40022 0` | SM5602 | Debug UART |
+| Handset | DT target | Qualcomm board ID | Fuel gauge | SC8551 (disabled) | SE4 |
+| --- | --- | --- | --- | --- | --- |
+| Global | `spes` | `0x20022 0` | MAX77729 | `0x65` | Debug UART |
+| NFC | `spesn` | `0x30022 0` | SM5602 | `0x66` | ST21NFC over I²C |
+| Global, later power board | `spes-sm5602` | `0x40022 0` | SM5602 | `0x66` | Debug UART |
 
 These are the three handset overlays in the [Redmi downstream kernel](https://github.com/xiaomi-spes-devs/android_kernel_xiaomi_spes/tree/5483eeae1a9db2481f153cec72837c188cacfbc9/arch/arm64/boot/dts/vendor/qcom). All three specify MSM ID `518 0x10000` and PMIC ID `0x2d 0 0 0`. The product name alone cannot distinguish the two global boards. Other SoCs and unlisted revisions are outside the verified board map.
 
@@ -29,6 +29,12 @@ export LLVM=-19
 
 Outputs are under `dist/<source-id>/<mode>/`. Edit files in this repository, then rerun the build. Port changes create a new source directory under `.work/`. The GKI-derived configuration builds device drivers into the kernel, uses genksyms and omits Rust and debug info. This build has its own module ABI.
 
+### Optional ARM64 smoke test
+
+After a full build, install `qemu-system-arm` on the build host and run `./tests/qemu/run.sh`. The test boots the packaged kernel on QEMU `virt` with a minimal ARM64 initramfs. It checks Binder device creation, the protocol version, nine driver registrations and panel argument parsing. A temporary, test-only I²C adapter binds the gauge and NFC clients copied from each compiled tree. It supplies fixed register values for voltage and capacity and exercises the Android NFC device interface using virtual GPIOs.
+
+These tests do not emulate a Snapdragon SoC, the display hardware, NFC radio, firmware or the Android framework. The simulated bus module stays out of the distribution.
+
 ## Boot chain and validation
 
 The [Redmi Android device configuration](https://github.com/xiaomi-spes-devs/android_device_xiaomi_spes/blob/lineage-24.0/BoardConfig.mk) uses boot header v3, a vendor boot image and a separate DTBO partition. The base `sm6225-xiaomi-spes-common.dtb` goes with the matching `dtbo.img` in a device build. Each merged `sm6225-xiaomi-<target>.dtb` is for inspection or a loader that accepts a complete tree. Applying another board overlay to a merged tree is unsupported.
@@ -37,12 +43,14 @@ The board tests check the IDs, NFC/UART mux, battery bus, UFS, display, touch, G
 
 ```sh
 adb exec-out cat /sys/firmware/fdt > live.dtb
-fdtget -tx live.dtb / qcom,msm-id
-fdtget -tx live.dtb / qcom,board-id
-fdtget -tx live.dtb / qcom,pmic-id
+python3 scripts/boards.py identify live.dtb
 ```
 
-Access to the live tree depends on the device permissions. For each ID, confirm bootloader memory fixups, early logs, UFS enumeration and recovery access before mounting partitions read-write. Verify the display on both K7 panel revisions, ten-point touch, PMIC keys, gauge readings and USB gadget enumeration. Test the ST HAL and tag reads only on the NFC board. Keep SE4 early console arguments off the NFC model.
+The command checks the SoC, board and PMIC IDs together. It refuses unknown or incomplete tuples. Access to the live tree depends on the device permissions.
+
+The K7 38 0C display revision is independent of the board ID. The built-in panel driver selects the 0B sequence when the bootloader passes a matching `msm_drm.dsi_display0` panel name. Otherwise it defaults to 0A. For a confirmed 0B display with no bootloader panel argument, a device build can specify `panel_xiaomi_38_0c.revision_b=1`. Verify this selection before testing.
+
+For each board ID, confirm bootloader memory fixups, early logs, UFS enumeration and recovery access before mounting partitions read-write. Verify the display on both K7 panel revisions, ten-point touch, PMIC keys, gauge readings and USB gadget enumeration. Test the ST HAL and tag reads only on the NFC board. Keep SE4 early console arguments off the NFC model.
 
 ## Bring-up limits
 

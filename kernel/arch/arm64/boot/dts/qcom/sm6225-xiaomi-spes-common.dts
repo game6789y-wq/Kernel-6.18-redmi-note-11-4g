@@ -85,6 +85,7 @@
 
 		vddio-supply = <&pm6125_l9>;
 
+		enable-gpios = <&pm6125_gpios 9 GPIO_ACTIVE_HIGH>;
 		reset-gpios = <&tlmm 82 GPIO_ACTIVE_LOW>;
 
 		pinctrl-names = "default";
@@ -142,14 +143,6 @@
 
 &i2c1 {
 	status = "okay";
-
-	/* Only enable the charge pump after porting the thermal policy. */
-	charger@65 {
-		compatible = "sc,sc8551-standalone";
-		reg = <0x65>;
-		interrupts-extended = <&tlmm 84 IRQ_TYPE_EDGE_FALLING>;
-		status = "disabled";
-	};
 };
 
 &i2c2 {
