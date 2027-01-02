@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: celesto-large
     timeout-minutes: 150
     env:
       LLVM: '-19'
