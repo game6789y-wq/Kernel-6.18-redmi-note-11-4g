@@ -624,11 +624,12 @@
 		};
 	};
 
-	soc: soc@0 {
+	/* Keep the Android platform path /devices/platform/soc. */
+	soc: soc {
 		compatible = "simple-bus";
 		#address-cells = <2>;
 		#size-cells = <2>;
-		ranges = <0 0 0 0 0x10 0>;
+		ranges;
 		dma-ranges = <0 0 0 0 0x10 0>;
 
 		tcsr_mutex: hwlock@340000 {
@@ -1727,7 +1728,10 @@
 
 			status = "disabled";
 
-			usb_dwc3: usb@4e00000 {
+			/* The UDC inherits its platform name. Android's shared
+			 * boot arguments select 4e00000.dwc3 on all three boards.
+			 */
+			usb_dwc3: dwc3@4e00000 {
 				compatible = "snps,dwc3";
 				reg = <0x0 0x04e00000 0x0 0xcd00>;
 				interrupts = <GIC_SPI 255 IRQ_TYPE_LEVEL_HIGH>;

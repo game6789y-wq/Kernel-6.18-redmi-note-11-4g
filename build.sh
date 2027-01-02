@@ -33,7 +33,7 @@ src=$root/.work/linux-$id
 out=$root/.work/out-$id
 if [[ ! -e "$src" ]]; then
     git -C "$repo" worktree add --detach "$src" "$commit"
-    git -C "$src" apply --index "$root/patches/ack-6.18.patch"
+    git -C "$src" apply --index "$root/patches/"*.patch
     cp -R kernel/. "$src/"
     (cd kernel && find . -type f -print0) | xargs -0 git -C "$src" add -f --
     git -C "$src" write-tree >".work/tree-$id"
@@ -66,7 +66,9 @@ python3 scripts/boards.py package "$out/arch/arm64/boot/dts/qcom" "$dist"
 cp "$out/.config" "$dist/kernel.config"
 printf '%s\n' "$commit" >"$dist/ACK_COMMIT"
 if [[ "$mode" = check ]]; then
+    python3 -B tests/handoff.py "$dist" --libfdt "$src/scripts/dtc/libfdt"
     kmake -j"$jobs" \
+        arch/arm64/kernel/setup.o arch/arm64/kernel/spes/ \
         drivers/clk/qcom/{clk-alpha-pll,gcc-sm6225,dispcc-sm6225,gpucc-sm6225}.o \
         drivers/pinctrl/qcom/pinctrl-sm6225.o drivers/cpufreq/cpufreq-dt-platdev.o \
         drivers/gpu/drm/msm/disp/dpu1/{dpu_hw_catalog,dpu_kms}.o \
@@ -75,7 +77,9 @@ if [[ "$mode" = check ]]; then
         drivers/phy/qualcomm/phy-qcom-qmp-ufs.o drivers/ufs/host/ufs-qcom.o \
         drivers/input/touchscreen/edt-ft5x06.o drivers/nfc/st21nfc.o \
         drivers/power/supply/spes-fg.o drivers/iommu/arm/arm-smmu/arm-smmu-qcom.o \
-        drivers/soc/qcom/{qcom_pd_mapper,ubwc_config}.o
+        drivers/pinctrl/qcom/pinctrl-{lpass-lpi,sm6115-lpass-lpi}.o \
+        sound/soc/qcom/qdsp6/{q6core,q6afe,q6afe-clocks,q6adm,q6asm}.o \
+        drivers/misc/fastrpc.o drivers/soc/qcom/{apr,icc-bwmon,qcom_pd_mapper,ubwc_config}.o
 else
     kmake -j"$jobs" Image.gz modules
     cp "$out/arch/arm64/boot/Image.gz" "$out/Module.symvers" "$out/System.map" "$dist/"

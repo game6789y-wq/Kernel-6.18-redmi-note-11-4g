@@ -18,6 +18,14 @@
 	qcom,board-id = <0 0>;
 	qcom,pmic-id = <0x2d 0 0 0>;
 
+	/* Android first-stage init looks up UFS by the platform bus path. */
+	firmware {
+		android {
+			compatible = "android,firmware";
+			boot_devices = "soc/4804000.ufshc";
+		};
+	};
+
 	aliases {
 		serial1 = &uart3;
 	};

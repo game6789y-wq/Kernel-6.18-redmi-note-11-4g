@@ -30,6 +30,8 @@ def config(path):
         "BLK_DEV_DM", "DM_VERITY", "DM_DEFAULT_KEY", "FS_ENCRYPTION", "EXT4_FS",
         "F2FS_FS", "EROFS_FS", "SECURITY_SELINUX", "USB_CONFIGFS_F_FS",
         "QCOM_PD_MAPPER", "QCOM_UBWC_CONFIG", "DRM_MSM_DSI_7NM_PHY",
+        "QCOM_INLINE_CRYPTO_ENGINE", "SCSI_UFS_CRYPTO", "BLK_DEV_SD",
+        "FS_ENCRYPTION_INLINE_CRYPT", "ANDROID_USB_CONFIGFS_UEVENT", "PSTORE_PMSG",
     ))
     missing = expected - actual
     require(not missing, "Missing resolved settings: " + ", ".join(sorted(missing)))
@@ -43,6 +45,12 @@ def image(path):
     size, flags = struct.unpack_from("<QQ", header, 16)
     require(size > 0 and flags & 7 == 2, "Expected little-endian arm64 with 4K pages")
     print(f"Verified 4K arm64 Image, memory size {size} bytes")
+    data = path.read_bytes()
+    for variant in BOARDS:
+        dtb = path.parent / "dts/qcom" / f"{PREFIX}{variant}.dtb"
+        require(dtb.stat().st_size > 0 and dtb.read_bytes() in data,
+                f"Missing or mismatched embedded tree for {variant}")
+        print(f"Verified embedded {variant} DTB")
 
 
 class Tree:
@@ -71,7 +79,7 @@ class Tree:
 
 
 def board_name(dt):
-    # Stock trees have different compatible strings and may omit symbols.
+    # Strict IDs for generated standalone overlays and merged trees.
     dt.expect("/", "qcom,msm-id", SOC)
     dt.expect("/", "qcom,pmic-id", PMIC)
     ids = [int(v, 16) for v in dt.get("/", "qcom,board-id", "x").split()]
@@ -81,9 +89,28 @@ def board_name(dt):
     raise ValueError(f"Unknown qcom,board-id {ids!r}. No overlay selected")
 
 
+def host_tool(directory, libfdt=None):
+    binary = Path(directory) / "spes-fdt"
+    args = ["cc", "-O2", "-Wall", "-Werror", PORT / "scripts/spes-fdt.c"]
+    if libfdt:
+        files = ("fdt", "fdt_ro", "fdt_rw", "fdt_sw", "fdt_wip",
+                 "fdt_addresses", "fdt_empty_tree", "fdt_strerror")
+        args += ["-I", libfdt, *(libfdt / (name + ".c") for name in files)]
+    else:
+        args += ["-lfdt"]
+    subprocess.run([*args, "-o", binary], check=True)
+    return binary
+
+
 def identify(path):
-    variant = board_name(Tree(path))
-    print(f"{variant} (0x{BOARDS[variant]:05x})  {PREFIX}{variant}-board.dtbo")
+    with tempfile.TemporaryDirectory() as tmp:
+        result = subprocess.run([host_tool(tmp), path], capture_output=True, text=True)
+        require(result.returncode == 0, "Unrecognized DTB or conflicting hardware. No overlay selected")
+        board_id = int(result.stdout, 16)
+    names = {number: name for name, number in BOARDS.items()}
+    require(board_id in names, "Unknown board ID")
+    variant = names[board_id]
+    print(f"{variant} (0x{board_id:05x})  {PREFIX}{variant}-board.dtbo")
 
 
 def identity(dt, variant):
@@ -97,7 +124,27 @@ def check_board(dt, variant):
                  "mdss_dsi0", "mdss_dsi0_phy", "qupv3_id_0", "i2c1", "i2c2",
                  "gpi_dma0", "sdhc_2", "pon_pwrkey", "pon_resin"):
         dt.expect(dt.label(name), "status", "okay")
-    dt.expect(dt.label("usb_dwc3"), "dr_mode", "peripheral")
+    for processor, label in (("remoteproc_adsp", "adsp"), ("remoteproc_cdsp", "cdsp")):
+        dsp = dt.label(processor)
+        dt.expect(dsp, "status", "okay")
+        rpc = dsp + "/glink-edge/fastrpc"
+        dt.expect(rpc, "compatible", "qcom,fastrpc")
+        dt.expect(rpc, "label", label)
+        dt.expect(rpc, "qcom,glink-channels", "fastrpcglink-apps-dsp")
+    dt.expect(dt.label("remoteproc_adsp") + "/glink-edge/apr", "compatible", "qcom,apr-v2")
+    dt.expect("/firmware/android", "compatible", "android,firmware")
+    dt.expect("/firmware/android", "boot_devices", "soc/4804000.ufshc")
+    ufs = dt.label("ufs_mem_hc")
+    require(ufs == "/soc/ufshc@4804000", f"{variant}: unexpected UFS platform path {ufs}")
+    dt.expect("/soc", "ranges", [])
+    dt.expect("/soc", "dma-ranges", [0, 0, 0, 0, 0x10, 0])
+    dt.expect(ufs, "reg", [0, 0x4804000, 0, 0x3000, 0, 0x4810000, 0, 0x8000])
+    dt.expect(ufs, "compatible", "qcom,sm6115-ufshc qcom,ufshc jedec,ufs-2.0")
+    dwc = dt.label("usb_dwc3")
+    require(dwc.endswith("/dwc3@4e00000"), f"{variant}: Android expects UDC 4e00000.dwc3")
+    dt.expect(dwc, "compatible", "snps,dwc3")
+    dt.expect(dwc, "reg", [0, 0x4e00000, 0, 0xcd00])
+    dt.expect(dwc, "dr_mode", "peripheral")
     dt.expect("/reserved-memory/ramoops@5d000000", "reg", [0, 0x5d000000, 0, 0x400000])
     dt.expect("/reserved-memory/memory@56610000", "reg", [0, 0x56610000, 0, 0x5000])
     tlmm = int(dt.get(dt.label("tlmm"), "phandle", "x"), 16)

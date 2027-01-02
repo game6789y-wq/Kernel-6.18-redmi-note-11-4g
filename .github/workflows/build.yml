@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: spes-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -28,11 +28,17 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential clang-19 device-tree-compiler \
-            flex kmod libelf-dev libssl-dev lld-19 llvm-19 python3 python3-yaml rsync zstd
+            flex kmod libelf-dev libssl-dev lld-19 llvm-19 python3 python3-yaml rsync zstd qemu-system-arm libfdt-dev
+      - name: Test phone diagnostics against simulated sysfs trees
+        run: python3 -B tests/phone.py
       - name: Verify boot-critical drivers and all three board overlays
         run: ./build.sh check
       - name: Build the kernel and matching modules
         run: ./build.sh build
+      - name: Check release contents and matching modules
+        run: python3 -B scripts/phone.py --dist dist/*/build
+      - name: Boot the packaged kernel and exercise all three simulated boards
+        run: ./tests/qemu/run.sh
       - uses: actions/upload-artifact@v4
         with:
           name: spes-ack-6.18-unsigned

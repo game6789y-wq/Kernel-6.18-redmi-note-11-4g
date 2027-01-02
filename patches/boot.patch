@@ -1,0 +1,65 @@
+diff --git a/arch/arm64/Kconfig.platforms b/arch/arm64/Kconfig.platforms
+index 13173795c43d4f28e2d47acc700f80a165d44671..4779cdad8875805cd4ddf75389c1d00233ce5c36 100644
+--- a/arch/arm64/Kconfig.platforms
++++ b/arch/arm64/Kconfig.platforms
+@@ -319,6 +319,14 @@ config ARCH_QCOM
+ 	help
+ 	  This enables support for the ARMv8 based Qualcomm chipsets.
+ 
++config XIAOMI_SPES_HANDOFF
++	bool "Redmi Note 11 4G firmware device tree handoff"
++	depends on ARCH_QCOM && OF_EARLY_FLATTREE
++	help
++	  Embed the three Redmi Note 11 4G board trees and translate the
++	  Android bootloader's Khaje tree before early device tree scanning.
++	  Use only on spes and spesn. An ambiguous Khaje tree stops boot.
++
+ config ARCH_REALTEK
+ 	bool "Realtek Platforms"
+ 	select RESET_CONTROLLER
+diff --git a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
+index dffdb219f33dcd921abf8cbfdeb9d4456d7cb8d1..40f61f9959768f8796baa20a33d9320c020af7b9 100644
+--- a/arch/arm64/boot/dts/qcom/Makefile
++++ b/arch/arm64/boot/dts/qcom/Makefile
+@@ -265,6 +265,7 @@ dtb-$(CONFIG_ARCH_QCOM)	+= sm4250-oneplus-billie2.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm4450-qrd.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6115-fxtec-pro1x.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6115p-lenovo-j606f.dtb
++include $(srctree)/arch/arm64/boot/dts/qcom/spes.mk
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6125-sony-xperia-seine-pdx201.dtb
+ dtb-$(CONFIG_ARCH_QCOM) += sm6125-xiaomi-ginkgo.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm6125-xiaomi-laurel-sprout.dtb
+diff --git a/arch/arm64/kernel/Makefile b/arch/arm64/kernel/Makefile
+index 7b574009f4bd83d6c13c813e9e2b670ae40f29b8..e9adcd36f53a3a2b447eae51a120287b516d323a 100644
+--- a/arch/arm64/kernel/Makefile
++++ b/arch/arm64/kernel/Makefile
+@@ -78,6 +78,7 @@ obj-$(CONFIG_COMPAT_VDSO)		+= vdso32-wrap.o
+ $(obj)/vdso-wrap.o: $(obj)/vdso/vdso.so
+ $(obj)/vdso32-wrap.o: $(obj)/vdso32/vdso.so
+ 
++obj-$(CONFIG_XIAOMI_SPES_HANDOFF)	+= spes/
+ obj-y					+= probes/
+ obj-y					+= head.o
+ always-$(KBUILD_BUILTIN)		+= vmlinux.lds
+diff --git a/arch/arm64/kernel/setup.c b/arch/arm64/kernel/setup.c
+index 56e69b249c2c5ec911f01c4a4b0a1ee96ae33707..37d61979fa84d6db010ae1674a179cd8a8acfaaa 100644
+--- a/arch/arm64/kernel/setup.c
++++ b/arch/arm64/kernel/setup.c
+@@ -55,6 +55,8 @@
+ #include <asm/xen/hypervisor.h>
+ #include <asm/mmu_context.h>
+ 
++#include "spes/handoff.h"
++
+ static int num_standard_resources;
+ static struct resource *standard_resources;
+ 
+@@ -180,7 +182,7 @@ static void __init setup_machine_fdt(phys_addr_t dt_phys)
+ 	 * dt_virt is a fixmap address, hence __pa(dt_virt) can't be used.
+ 	 * Pass dt_phys directly.
+ 	 */
+-	if (!early_init_dt_scan(dt_virt, dt_phys)) {
++	if (!spes_scan_fdt(dt_virt, dt_phys)) {
+ 		pr_crit("\n"
+ 			"Error: invalid device tree blob: PA=%pa, VA=%px, size=%d bytes\n"
+ 			"The dtb must be 8-byte aligned and must not exceed 2 MB in size.\n"

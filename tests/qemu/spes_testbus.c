@@ -29,6 +29,14 @@ static int simulated_transfer(struct i2c_adapter *bus, struct i2c_msg *msgs, int
 		sample = 51200; /* 4 V */
 	else if (msgs[0].addr == 0x36 && reg == 0x06)
 		sample = 0x4580; /* 69.5 percent */
+	else if (msgs[0].addr == 0x36 && reg == 0xfb)
+		sample = 52480; /* 4.1 V open circuit */
+	else if (msgs[0].addr == 0x36 && reg == 0x17)
+		sample = 12399; /* 123 whole cycles */
+	else if (msgs[0].addr == 0x71 && reg == 0x06)
+		sample = 8064; /* 3.9375 V open circuit */
+	else if (msgs[0].addr == 0x71 && reg == 0x0b)
+		sample = 0xa115; /* 277 cycles, high bits are not part of the count */
 	else if (msgs[0].addr == 0x71 && reg == 0x07)
 		sample = 12800; /* 3.875 V */
 	else if (msgs[0].addr == 0x71 && reg == 0x05)
