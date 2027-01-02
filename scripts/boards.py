@@ -43,6 +43,12 @@ def image(path):
     size, flags = struct.unpack_from("<QQ", header, 16)
     require(size > 0 and flags & 7 == 2, "Expected little-endian arm64 with 4K pages")
     print(f"Verified 4K arm64 Image, memory size {size} bytes")
+    data = path.read_bytes()
+    for variant in BOARDS:
+        dtb = path.parent / "dts/qcom" / f"{PREFIX}{variant}.dtb"
+        require(dtb.stat().st_size > 0 and dtb.read_bytes() in data,
+                f"Missing or mismatched embedded tree for {variant}")
+        print(f"Verified embedded {variant} DTB")
 
 
 class Tree:
@@ -97,6 +103,9 @@ def check_board(dt, variant):
                  "mdss_dsi0", "mdss_dsi0_phy", "qupv3_id_0", "i2c1", "i2c2",
                  "gpi_dma0", "sdhc_2", "pon_pwrkey", "pon_resin"):
         dt.expect(dt.label(name), "status", "okay")
+    dt.expect("/firmware/android", "compatible", "android,firmware")
+    dt.expect("/firmware/android", "boot_devices", "soc@0/4804000.ufshc")
+    dt.expect(dt.label("ufs_mem_hc"), "compatible", "qcom,sm6115-ufshc qcom,ufshc jedec,ufs-2.0")
     dt.expect(dt.label("usb_dwc3"), "dr_mode", "peripheral")
     dt.expect("/reserved-memory/ramoops@5d000000", "reg", [0, 0x5d000000, 0, 0x400000])
     dt.expect("/reserved-memory/memory@56610000", "reg", [0, 0x56610000, 0, 0x5000])

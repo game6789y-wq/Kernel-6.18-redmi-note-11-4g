@@ -21,6 +21,7 @@ tests=$PWD/tests/qemu
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp "$tests"/{Makefile,spes_testbus.c} "$work/"
+make -s -j"$(nproc)" -C "$src" O="$out" headers
 make -s -C "$src" O="$out" M="$work" modules
 gzip -dc "$dist/Image.gz" >"$work/Image"
 cmp "$work/Image" "$out/arch/arm64/boot/Image"
