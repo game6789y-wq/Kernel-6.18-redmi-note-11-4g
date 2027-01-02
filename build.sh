@@ -66,6 +66,7 @@ python3 scripts/boards.py package "$out/arch/arm64/boot/dts/qcom" "$dist"
 cp "$out/.config" "$dist/kernel.config"
 printf '%s\n' "$commit" >"$dist/ACK_COMMIT"
 if [[ "$mode" = check ]]; then
+    python3 -B tests/handoff.py "$dist" --libfdt "$src/scripts/dtc/libfdt"
     kmake -j"$jobs" \
         arch/arm64/kernel/setup.o arch/arm64/kernel/spes/ \
         drivers/clk/qcom/{clk-alpha-pll,gcc-sm6225,dispcc-sm6225,gpucc-sm6225}.o \
@@ -76,7 +77,7 @@ if [[ "$mode" = check ]]; then
         drivers/phy/qualcomm/phy-qcom-qmp-ufs.o drivers/ufs/host/ufs-qcom.o \
         drivers/input/touchscreen/edt-ft5x06.o drivers/nfc/st21nfc.o \
         drivers/power/supply/spes-fg.o drivers/iommu/arm/arm-smmu/arm-smmu-qcom.o \
-        drivers/soc/qcom/{qcom_pd_mapper,ubwc_config}.o
+        drivers/misc/fastrpc.o drivers/soc/qcom/{apr,qcom_pd_mapper,ubwc_config}.o
 else
     kmake -j"$jobs" Image.gz modules
     cp "$out/arch/arm64/boot/Image.gz" "$out/Module.symvers" "$out/System.map" "$dist/"

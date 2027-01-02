@@ -1,7 +1,7 @@
 name: ARM64 kernel and Redmi board checks
 on:
   push:
-    branches: [main, android17-6.18-spes, spes/ack-6.18-boot]
+    branches: [main, android17-6.18-spes]
     paths-ignore: ['**.md']
   pull_request:
     paths-ignore: ['**.md']

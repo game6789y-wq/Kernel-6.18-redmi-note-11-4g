@@ -6,6 +6,7 @@
  * The host verifier compiles this same code with the kernel's libfdt.
  */
 #ifdef __KERNEL__
+#include <linux/cache.h>
 #include <linux/kernel.h>
 #include <linux/libfdt.h>
 #include <linux/of_fdt.h>
@@ -115,8 +116,13 @@ static enum spes_id __init identify(const void *dt)
 		if (uart < 0 || !matches(dt, uart, "status", "disabled") ||
 		    !client(dt, se4, "st,st21nfc", 8))
 			return UNKNOWN;
-	} else if (!enabled(dt, uart) || enabled(dt, se4)) {
-		return UNKNOWN;
+	} else {
+		/* bengal-qupv3.dtsi enables an empty SE4 I2C controller even
+		 * on the UART variants. The native tree disables it entirely.
+		 */
+		if (!enabled(dt, uart) || (!old && enabled(dt, se4)) ||
+		    (se4 >= 0 && fdt_first_subnode(dt, se4) != -FDT_ERR_NOTFOUND))
+			return UNKNOWN;
 	}
 	if (old) {
 		maxim = !absent(dt, "maxim,max77729");
@@ -272,6 +278,22 @@ static int __init reservations(const void *src, void *dst, uint64_t start, uint6
 		    fdt_add_mem_rsv(dst, base, bytes))
 			return -1;
 	}
+	/* The native tree also has reservations that the old DT can omit. */
+	parent = fdt_path_offset(dst, "/reserved-memory");
+	if (parent < 0)
+		return -1;
+	fdt_for_each_subnode(node, dst, parent) {
+		r = fdt_getprop(dst, node, "reg", &len);
+		if (!r)
+			continue;
+		if (len != 16 || !valid_range(r))
+			return -1;
+		base = read_pair(r);
+		if (start < base + read_pair(r + 2) && end > base)
+			return -1;
+	}
+	if (node != -FDT_ERR_NOTFOUND)
+		return -1;
 	/* Don't write persistent logs to RAM not explicitly designated for it. */
 	node = fdt_path_offset(src, SPES_LOG);
 	r = node < 0 ? NULL : fdt_getprop(src, node, "reg", &len);

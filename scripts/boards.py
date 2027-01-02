@@ -30,6 +30,8 @@ def config(path):
         "BLK_DEV_DM", "DM_VERITY", "DM_DEFAULT_KEY", "FS_ENCRYPTION", "EXT4_FS",
         "F2FS_FS", "EROFS_FS", "SECURITY_SELINUX", "USB_CONFIGFS_F_FS",
         "QCOM_PD_MAPPER", "QCOM_UBWC_CONFIG", "DRM_MSM_DSI_7NM_PHY",
+        "QCOM_INLINE_CRYPTO_ENGINE", "SCSI_UFS_CRYPTO", "BLK_DEV_SD",
+        "FS_ENCRYPTION_INLINE_CRYPT", "ANDROID_USB_CONFIGFS_UEVENT", "PSTORE_PMSG",
     ))
     missing = expected - actual
     require(not missing, "Missing resolved settings: " + ", ".join(sorted(missing)))
@@ -77,7 +79,7 @@ class Tree:
 
 
 def board_name(dt):
-    # Stock trees have different compatible strings and may omit symbols.
+    # Strict IDs for generated standalone overlays and merged trees.
     dt.expect("/", "qcom,msm-id", SOC)
     dt.expect("/", "qcom,pmic-id", PMIC)
     ids = [int(v, 16) for v in dt.get("/", "qcom,board-id", "x").split()]
@@ -87,9 +89,28 @@ def board_name(dt):
     raise ValueError(f"Unknown qcom,board-id {ids!r}. No overlay selected")
 
 
+def host_tool(directory, libfdt=None):
+    binary = Path(directory) / "spes-fdt"
+    args = ["cc", "-O2", "-Wall", "-Werror", PORT / "scripts/spes-fdt.c"]
+    if libfdt:
+        files = ("fdt", "fdt_ro", "fdt_rw", "fdt_sw", "fdt_wip",
+                 "fdt_addresses", "fdt_empty_tree", "fdt_strerror")
+        args += ["-I", libfdt, *(libfdt / (name + ".c") for name in files)]
+    else:
+        args += ["-lfdt"]
+    subprocess.run([*args, "-o", binary], check=True)
+    return binary
+
+
 def identify(path):
-    variant = board_name(Tree(path))
-    print(f"{variant} (0x{BOARDS[variant]:05x})  {PREFIX}{variant}-board.dtbo")
+    with tempfile.TemporaryDirectory() as tmp:
+        result = subprocess.run([host_tool(tmp), path], capture_output=True, text=True)
+        require(result.returncode == 0, "Unrecognized DTB or conflicting hardware. No overlay selected")
+        board_id = int(result.stdout, 16)
+    names = {number: name for name, number in BOARDS.items()}
+    require(board_id in names, "Unknown board ID")
+    variant = names[board_id]
+    print(f"{variant} (0x{board_id:05x})  {PREFIX}{variant}-board.dtbo")
 
 
 def identity(dt, variant):
@@ -103,6 +124,14 @@ def check_board(dt, variant):
                  "mdss_dsi0", "mdss_dsi0_phy", "qupv3_id_0", "i2c1", "i2c2",
                  "gpi_dma0", "sdhc_2", "pon_pwrkey", "pon_resin"):
         dt.expect(dt.label(name), "status", "okay")
+    for processor, label in (("remoteproc_adsp", "adsp"), ("remoteproc_cdsp", "cdsp")):
+        dsp = dt.label(processor)
+        dt.expect(dsp, "status", "okay")
+        rpc = dsp + "/glink-edge/fastrpc"
+        dt.expect(rpc, "compatible", "qcom,fastrpc")
+        dt.expect(rpc, "label", label)
+        dt.expect(rpc, "qcom,glink-channels", "fastrpcglink-apps-dsp")
+    dt.expect(dt.label("remoteproc_adsp") + "/glink-edge/apr", "compatible", "qcom,apr-v2")
     dt.expect("/firmware/android", "compatible", "android,firmware")
     dt.expect("/firmware/android", "boot_devices", "soc@0/4804000.ufshc")
     dt.expect(dt.label("ufs_mem_hc"), "compatible", "qcom,sm6115-ufshc qcom,ufshc jedec,ufs-2.0")
