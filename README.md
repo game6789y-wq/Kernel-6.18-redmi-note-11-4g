@@ -54,11 +54,20 @@ The K7 38 0C display revision is independent of the board ID. The built-in panel
 
 For each board ID, confirm bootloader memory fixups, early logs, UFS enumeration and recovery access before mounting partitions read-write. Verify the display on both K7 panel revisions, ten-point touch, PMIC keys, gauge readings and USB gadget enumeration. Test the ST HAL and tag reads only on the NFC board. Keep SE4 early console arguments off the NFC model.
 
+## Read-only phone checks
+
+With a complete extracted build directory, run the first command to verify the checksums, module release, kernel banner, built-in DTBs and Android DTBO table. Use the second with one already authorized Android phone to check the running kernel. The [diagnostic guide](docs/phone.md) explains the output and permissions.
+
+```sh
+python3 scripts/phone.py --dist /path/to/build
+python3 scripts/phone.py --adb
+```
+
 ## Bring-up limits
 
 - The tree includes SM6225 clocks, TLMM, the QMP UFS PHY match, DPU 6.10, Adreno speed bins, a K7 38 0C panel driver, FT3418 touch support and board-specific battery telemetry. Panel timing and touch reporting still need hardware tests.
 - The ST21NFC driver provides the Android character device, poll, transfers, reset and IRQ polarity operations. Recovery-mode firmware loading and secure-element control are outside its current interface.
-- The fuel-gauge driver only reads voltage and capacity. Charger programming, Type-C PD and the charge pump stay disabled pending board-specific power and thermal validation. USB is peripheral-only. Do not rely on this build to charge the phone.
+- The read-only gauge driver reports terminal voltage, estimated open-circuit voltage, capacity and cycle count. Charger programming, Type-C PD and the charge pump stay disabled pending board-specific power and thermal validation. USB is peripheral-only. Do not rely on this build to charge the phone.
 - APR and FastRPC are built in for the declared ADSP and CDSP services. DSP startup, audio routes and vendor clients still require device tests.
 - Matching firmware, a compatible Android ramdisk, vendor modules and HALs are required. The original 4.19 modules cannot be reused. Camera, audio, fingerprint, sensors, suspend, cellular service and wireless connectivity still need integration or device validation. The build does not package or sign boot, vendor_boot or AVB images.
 

@@ -8,11 +8,16 @@
 static void *load_dt(const char *path)
 {
 	FILE *f = fopen(path, "rb");
-	void *dt = malloc(FDT_LIMIT);
+	void *dt;
 	size_t size;
 
-	if (!f || !dt)
+	if (!f)
 		return NULL;
+	dt = malloc(FDT_LIMIT);
+	if (!dt) {
+		fclose(f);
+		return NULL;
+	}
 	size = fread(dt, 1, FDT_LIMIT, f);
 	if (size < sizeof(struct fdt_header) || fgetc(f) != EOF || ferror(f) ||
 	    fdt_totalsize(dt) != size || fdt_check_header(dt)) {

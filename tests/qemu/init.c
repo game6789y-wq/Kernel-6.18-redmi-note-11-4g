@@ -134,6 +134,13 @@ static void test_devices(void)
 	print(buf);
 	if (!equal(buf, max ? "69\n" : "42\n"))
 		stop("Incorrect capacity");
+	read_text("/sys/class/power_supply/battery/voltage_ocv", buf);
+	if (!equal(buf, max ? "4100000\n" : "3937500\n"))
+		stop("Incorrect open circuit voltage");
+	read_text("/sys/class/power_supply/battery/cycle_count", buf);
+	if (!equal(buf, max ? "123\n" : "277\n"))
+		stop("Incorrect cycle count");
+	print("SPES TEST: open circuit voltage and cycle count passed\n");
 	if (!nfc) {
 		fd = syscall5(__NR_openat, AT_FDCWD, (long)"/sys/class/misc/st21nfc", O_DIRECTORY, 0, 0);
 		if (fd != -ENOENT)

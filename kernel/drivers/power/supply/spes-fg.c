@@ -11,6 +11,8 @@
 struct spes_gauge {
 	u8 soc_reg;
 	u8 voltage_reg;
+	u8 ocv_reg;
+	u8 cycles_reg;
 	int (*voltage_uv)(u16 value);
 };
 
@@ -31,12 +33,16 @@ static int sm5602_voltage_uv(u16 value)
 static const struct spes_gauge max77729 = {
 	.soc_reg = 0x06,
 	.voltage_reg = 0x09,
+	.ocv_reg = 0xfb,
+	.cycles_reg = 0x17,
 	.voltage_uv = max77729_voltage_uv,
 };
 
 static const struct spes_gauge sm5602 = {
 	.soc_reg = 0x05,
 	.voltage_reg = 0x07,
+	.ocv_reg = 0x06,
+	.cycles_reg = 0x0b,
 	.voltage_uv = sm5602_voltage_uv,
 };
 
@@ -45,6 +51,8 @@ static enum power_supply_property spes_properties[] = {
 	POWER_SUPPLY_PROP_PRESENT,
 	POWER_SUPPLY_PROP_CAPACITY,
 	POWER_SUPPLY_PROP_VOLTAGE_NOW,
+	POWER_SUPPLY_PROP_VOLTAGE_OCV,
+	POWER_SUPPLY_PROP_CYCLE_COUNT,
 };
 
 static int spes_get_property(struct power_supply *psy,
@@ -68,6 +76,23 @@ static int spes_get_property(struct power_supply *psy,
 		val->intval = gauge->voltage_uv(raw);
 		if (prop == POWER_SUPPLY_PROP_PRESENT)
 			val->intval = val->intval > 0;
+		return 0;
+	case POWER_SUPPLY_PROP_VOLTAGE_OCV:
+		raw = i2c_smbus_read_word_data(client, gauge->ocv_reg);
+		if (raw < 0)
+			return raw;
+		/* MAX VFOCV uses VCELL units. SM OCV uses 1/2048 V per LSB,
+		 * unlike its sign-magnitude terminal voltage.
+		 */
+		val->intval = gauge == &max77729 ? max77729_voltage_uv(raw) :
+			DIV_ROUND_CLOSEST(raw * 15625, 32);
+		return 0;
+	case POWER_SUPPLY_PROP_CYCLE_COUNT:
+		raw = i2c_smbus_read_word_data(client, gauge->cycles_reg);
+		if (raw < 0)
+			return raw;
+		/* MAX counts hundredths, SM stores cycles in bits 8:0. */
+		val->intval = gauge == &max77729 ? raw / 100 : (raw & 0x1ff);
 		return 0;
 	case POWER_SUPPLY_PROP_CAPACITY:
 		raw = i2c_smbus_read_word_data(client, gauge->soc_reg);
