@@ -77,7 +77,9 @@ if [[ "$mode" = check ]]; then
         drivers/phy/qualcomm/phy-qcom-qmp-ufs.o drivers/ufs/host/ufs-qcom.o \
         drivers/input/touchscreen/edt-ft5x06.o drivers/nfc/st21nfc.o \
         drivers/power/supply/spes-fg.o drivers/iommu/arm/arm-smmu/arm-smmu-qcom.o \
-        drivers/misc/fastrpc.o drivers/soc/qcom/{apr,qcom_pd_mapper,ubwc_config}.o
+        drivers/pinctrl/qcom/pinctrl-{lpass-lpi,sm6115-lpass-lpi}.o \
+        sound/soc/qcom/qdsp6/{q6core,q6afe,q6afe-clocks,q6adm,q6asm}.o \
+        drivers/misc/fastrpc.o drivers/soc/qcom/{apr,icc-bwmon,qcom_pd_mapper,ubwc_config}.o
 else
     kmake -j"$jobs" Image.gz modules
     cp "$out/arch/arm64/boot/Image.gz" "$out/Module.symvers" "$out/System.map" "$dist/"

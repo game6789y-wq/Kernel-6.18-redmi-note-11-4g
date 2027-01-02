@@ -128,7 +128,7 @@ def exercise(dist, tmp, libfdt, downstream):
             check(target, target == name)
         dt = Tree(out)
         dt.expect("/", "qcom,board-id", [board_id, 0])
-        dt.expect("/firmware/android", "boot_devices", "soc@0/4804000.ufshc")
+        dt.expect("/firmware/android", "boot_devices", "soc/4804000.ufshc")
         dt.expect("/firmware/android/vbmeta", "parts", PARTS)
         dt.expect("/memory@40000000", "linux,usable-memory", [0, 0x40000000, 0, 0xb0000000])
         dt.expect("/memory@100000000", "reg", [1, 0, 0, 0x40000000])

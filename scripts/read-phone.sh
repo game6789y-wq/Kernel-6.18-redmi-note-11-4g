@@ -45,12 +45,22 @@ esac
 ufs=unknown
 for disk in "$sys"/block/sd*; do
     case "$(readlink -f "$disk/device" 2>/dev/null)" in
-        */4804000.ufshc/*)
+        "$sys"/devices/platform/soc/4804000.ufshc/*)
             sectors=$(cat "$disk/size" 2>/dev/null) || continue
             if [ "$sectors" -gt 0 ] 2>/dev/null; then ufs=yes; break; fi ;;
     esac
 done
 echo "ufs=$ufs"
+
+# The vendor fstab uses /dev/block/bootdevice/by-name for late mounts.
+target=$(readlink -f "$root/dev/block/bootdevice" 2>/dev/null)
+if [ ! -d "$target" ]; then
+    echo bootdevice=unknown
+elif [ "$target" = "$root/dev/block/platform/soc/4804000.ufshc" ]; then
+    echo bootdevice=yes
+else
+    echo bootdevice=no
+fi
 
 touch=unknown
 for event in "$sys"/class/input/event*; do

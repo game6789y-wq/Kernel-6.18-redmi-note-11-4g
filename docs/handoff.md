@@ -21,7 +21,13 @@ The native MAX77729 gauge has a separate address at 0x36. The native power paths
 - The new live tree keeps firmware RAM banks and usable ranges, including 64-bit addresses, and checks the initrd against usable RAM.
 - Fixed reservations and memory reservation entries survive. A partially overlapping fixed region fails the handoff. Duplicate identical ranges share one reservation. Dynamic downstream memory pools and drivers stay in the old tree.
 - The downstream ramoops area is made writable by the pstore driver only when the firmware describes the matching address, sizes and mapping. An unrecognized layout leaves the area reserved without a ramoops binding.
-- Boot arguments, initrd bounds and entropy pass to Linux. The firmware copy of the RNG seed is cleared after translation. Android gets the new UFS path `soc@0/4804000.ufshc` and the existing firmware vbmeta partition list if provided. Boot verification and image signing remain the responsibility of the device build.
+- Boot arguments, initrd bounds and entropy pass to Linux. The firmware copy of the RNG seed is cleared after translation. Android gets the downstream UFS path `soc/4804000.ufshc` and the existing firmware vbmeta partition list if provided. Boot verification and image signing remain the responsibility of the device build.
+
+## Android storage paths
+
+The device [init script](https://github.com/xiaomi-spes-devs/android_device_xiaomi_spes/blob/27117e4be687dc2a5955999e7f017cadbb5654db/init/init.target.rc) creates `/dev/block/bootdevice` under the assumption that the platform parent is `soc`. The [fstab](https://github.com/xiaomi-spes-devs/android_device_xiaomi_spes/blob/27117e4be687dc2a5955999e7f017cadbb5654db/init/fstab.qcom) relies on that link. The parent has no register address, so [Linux uses its literal node name](https://github.com/aosp-mirror/kernel_common/blob/32ad3c73f56946fe24e5d5c8a52c197b171d0692/drivers/of/device.c). The DTS retains the name `soc` with identity address translation and keeps the 36-bit DMA window. The tests check the UFS controller path and the Android firmware property together.
+
+A matching path alone does not establish access to encrypted userdata. The device fstab requires hardware-wrapped keys. Verify storage and key provisioning on a test device before attempting a data mount. Keep the Android encryption and verification settings intact.
 
 ## Reproduce on a Linux host
 

@@ -22,7 +22,7 @@
 	firmware {
 		android {
 			compatible = "android,firmware";
-			boot_devices = "soc@0/4804000.ufshc";
+			boot_devices = "soc/4804000.ufshc";
 		};
 	};
 

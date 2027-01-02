@@ -24,7 +24,7 @@ class PhoneTests(unittest.TestCase):
 
     def device(self, path, target):
         dest = self.root / path / "device"
-        real = self.root / "sys/devices/platform/soc@0" / target
+        real = self.root / "sys/devices/platform/soc" / target
         real.mkdir(parents=True, exist_ok=True)
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.symlink_to(real, target_is_directory=True)
@@ -46,6 +46,9 @@ class PhoneTests(unittest.TestCase):
             self.file(f"{power}/{prop}", value)
         (self.root / "sys/class/misc").mkdir(parents=True, exist_ok=True)
         (self.root / "dev").mkdir(exist_ok=True)
+        controller = self.root / "dev/block/platform/soc/4804000.ufshc"
+        controller.mkdir(parents=True)
+        (self.root / "dev/block/bootdevice").symlink_to(controller, target_is_directory=True)
         if variant == "spesn":
             self.file("sys/class/misc/st21nfc")
             self.file("dev/st21nfc")
@@ -81,6 +84,23 @@ class PhoneTests(unittest.TestCase):
             self.assertIn("CHECK", [s for _, s in phone.evaluate("spesn", {**report, key: bad})])
         missing = phone.evaluate("spesn", {})
         self.assertTrue(missing and all(s == "UNKNOWN" for _, s in missing))
+
+    def test_android_bootdevice(self):
+        self.populate("spesn")
+        link = self.root / "dev/block/bootdevice"
+        link.unlink()
+        self.assertEqual(self.report()["bootdevice"], "unknown")
+        link.symlink_to(self.root / "dev/block/platform", target_is_directory=True)
+        self.assertEqual(self.report()["bootdevice"], "no")
+
+    def test_ufs_android_platform_path(self):
+        self.populate("spes")
+        disk = self.root / "sys/block/sda/device"
+        wrong = self.root / "sys/devices/platform/soc@0/4804000.ufshc/host0"
+        wrong.mkdir(parents=True)
+        disk.unlink()
+        disk.symlink_to(wrong, target_is_directory=True)
+        self.assertEqual(self.report()["ufs"], "unknown")
 
     def test_other_disk_and_usb_name(self):
         self.populate("spes")

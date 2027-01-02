@@ -68,7 +68,7 @@ python3 scripts/phone.py --adb
 - The tree includes SM6225 clocks, TLMM, the QMP UFS PHY match, DPU 6.10, Adreno speed bins, a K7 38 0C panel driver, FT3418 touch support and board-specific battery telemetry. Panel timing and touch reporting still need hardware tests.
 - The ST21NFC driver provides the Android character device, poll, transfers, reset and IRQ polarity operations. Recovery-mode firmware loading and secure-element control are outside its current interface.
 - The read-only gauge driver reports terminal voltage, estimated open-circuit voltage, capacity and cycle count. Charger programming, Type-C PD and the charge pump stay disabled pending board-specific power and thermal validation. USB is peripheral-only. Do not rely on this build to charge the phone.
-- APR and FastRPC are built in for the declared ADSP and CDSP services. DSP startup, audio routes and vendor clients still require device tests.
+- APR, FastRPC, QDSP6 audio services and LPASS pin control are built in. DSP firmware, codec routing, sound card integration and vendor clients still require device work.
 - Matching firmware, a compatible Android ramdisk, vendor modules and HALs are required. The original 4.19 modules cannot be reused. Camera, audio, fingerprint, sensors, suspend, cellular service and wireless connectivity still need integration or device validation. The build does not package or sign boot, vendor_boot or AVB images.
 
 ## Source credits

@@ -91,7 +91,8 @@ def evaluate(variant, stats, expected_release=None):
     check("release", "Kernel release", lambda v: v == expected_release if expected_release
           else v in (RELEASE, RELEASE + "+"))
     check("android", "Android reports boot complete", lambda v: v == "1")
-    check("ufs", "Nonempty SCSI disk on UFS", lambda v: v == "yes")
+    check("ufs", "Nonempty SCSI disk under soc/4804000.ufshc", lambda v: v == "yes")
+    check("bootdevice", "Android bootdevice resolves to the UFS controller", lambda v: v == "yes")
     check("gauge", f"Battery bound to {gauge}", lambda v: v == gauge)
     check("present", "Battery present", lambda v: v == "1")
     check("capacity", "Capacity returned in percent", lambda v: v.isdigit() and 0 <= int(v) <= 100)

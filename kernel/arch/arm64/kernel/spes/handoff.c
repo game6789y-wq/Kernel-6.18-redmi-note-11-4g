@@ -20,8 +20,8 @@
 #endif
 
 #define SPES_SPACE (160 * 1024)
-#define SPES_QUP "/soc@0/geniqup@4ac0000"
-#define SPES_UFS "/soc@0/ufshc@4804000"
+#define SPES_QUP "/soc/geniqup@4ac0000"
+#define SPES_UFS "/soc/ufshc@4804000"
 #define SPES_LOG "/reserved-memory/ramoops@5d000000"
 
 enum spes_id {
@@ -107,7 +107,7 @@ static enum spes_id __init identify(const void *dt)
 	touch = fdt_path_offset(dt, old ? "/soc/i2c@4a88000" : SPES_QUP "/i2c@4a88000");
 	se4 = fdt_path_offset(dt, old ? "/soc/i2c@4a90000" : SPES_QUP "/i2c@4a90000");
 	uart = fdt_path_offset(dt, old ? "/soc/qcom,qup_uart@4a90000" : SPES_QUP "/serial@4a90000");
-	if (!enabled(dt, fdt_path_offset(dt, old ? "/soc/ufshc@4804000" : SPES_UFS)) ||
+	if (!enabled(dt, fdt_path_offset(dt, SPES_UFS)) ||
 	    !client(dt, touch, old ? "focaltech,fts" : "focaltech,ft3418", 0x38))
 		return UNKNOWN;
 
